@@ -11,10 +11,19 @@ PluginSettings {
 
     DButton {
         width: parent.width
-        text: root.t("Manage firewall")
+        text: root.t("Service and activity")
         iconName: "security"
         enabled: !!root.pluginService?.pluginDaemonInstances[root.pluginId]
         onClicked: root.pluginService.pluginDaemonInstances[root.pluginId].openManager()
+    }
+
+    DButton {
+        width: parent.width
+        text: root.t("Firewall settings")
+        iconName: "open_in_new"
+        variant: "tonal"
+        visible: !!root.pluginService?.pluginDaemonInstances[root.pluginId]?.useNative
+        onClicked: root.pluginService.pluginDaemonInstances[root.pluginId].openRules()
     }
 
     ToggleSetting {
@@ -84,6 +93,7 @@ PluginSettings {
     ToggleSetting {
         settingKey: "rules"
         label: root.t("Service or port rules changed")
+        description: root.t("DMS reports rule changes only while rules are visible.")
         defaultValue: true
     }
 

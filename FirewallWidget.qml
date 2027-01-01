@@ -57,8 +57,15 @@ PluginComponent {
                 DButton {
                     width: parent.width
                     iconName: "tune"
-                    text: root.t("Manage firewall")
+                    text: root.backend?.useNative ? root.t("Firewall settings") : root.t("Manage firewall")
                     enabled: !!root.backend
+                    onClicked: root.runAfterPopoutClosed(() => root.backend?.useNative ? root.backend.openRules() : root.backend?.openManager())
+                }
+                DButton {
+                    visible: root.backend?.useNative ?? false
+                    width: parent.width
+                    variant: "tonal"
+                    text: root.t("Service and activity")
                     onClicked: root.runAfterPopoutClosed(() => root.backend?.openManager())
                 }
             }

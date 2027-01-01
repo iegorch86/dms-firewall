@@ -1,9 +1,9 @@
 {
   "id": "firewallGui",
-  "name": "DMS Firewall",
-  "description": "Monitor firewalld and manage zones, services and ports from the bar.",
+  "name": "DMS Firewall Companion",
+  "description": "Check firewalld, receive alerts, control the service and open DMS firewall settings from the bar.",
   "author": "iegorch86",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "icon": "security",
   "type": "composite",
   "capabilities": ["dankbar-widget", "daemon"],

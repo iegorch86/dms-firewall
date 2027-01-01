@@ -1,9 +1,9 @@
-# DMS Firewall
+# DMS Firewall Companion
 
-Manage firewalld from Dux Modular Shell 2.2 or later. Check the active zone from the bar, edit runtime or permanent rules, and choose which changes trigger alerts.
+See firewalld status on the Dux Modular Shell bar, control the service, and choose which changes trigger alerts. **Firewall settings** opens DMS → Network → Firewall for zones, services and ports.
 
 <p align="center">
-  <img src="docs/showcase.webp" width="100%" alt="DMS Firewall cycling through the service overview, LocalSend rules, activity and notification settings">
+  <img src="docs/showcase.webp" width="100%" alt="DMS Firewall Companion showing service controls, activity and notification settings">
 </p>
 
 <details>
@@ -13,8 +13,8 @@ The management window shows sample network settings. Select a screenshot to view
 
 <table>
 <tr>
-<td align="center" width="50%"><a href="docs/overview.png"><img src="docs/overview.png" width="100%" alt="Service and default zone controls"></a><br><strong>Overview</strong></td>
-<td align="center" width="50%"><a href="docs/rules.png"><img src="docs/rules.png" width="100%" alt="LocalSend TCP and UDP port rules"></a><br><strong>Services and ports</strong></td>
+<td align="center" width="50%"><a href="docs/overview.png"><img src="docs/overview.png" width="100%" alt="Service controls and active zones"></a><br><strong>Overview</strong></td>
+<td align="center" width="50%"><a href="docs/rules.png"><img src="docs/rules.png" width="100%" alt="LocalSend TCP and UDP port rules"></a><br><strong>Legacy rule editor</strong> (only without native DMS support)</td>
 </tr>
 <tr>
 <td align="center"><a href="docs/activity.png"><img src="docs/activity.png" width="100%" alt="Activity and journal controls"></a><br><strong>Activity</strong></td>
@@ -31,28 +31,26 @@ For manual installation, clone this repository and follow the local setup steps 
 
 ## Open the plugin
 
-In DMS Settings → Plugins, enable **DMS Firewall** and select the gear → **Manage firewall**. To use the shield, edit your preferred bar in DMS, add **DMS Firewall** to a section, then click the shield. **Show the bar widget** controls visibility after placement. The settings gear and IPC still work when the shield is hidden.
+In DMS Settings → Plugins, enable **DMS Firewall Companion** and select the gear → **Service and activity**. To use the shield, edit your preferred bar in DMS, add **DMS Firewall Companion** to a section, then click the shield. **Show the bar widget** controls visibility after placement. The settings gear and IPC still work when the shield is hidden.
 
 ```sh
 dms ipc call firewallGui status
 dms ipc call firewallGui open
 ```
 
-**Overview** shows the service state, startup policy, active zones, assigned interfaces or sources, and default zone. The default applies to unassigned connections. Changing it affects both runtime and saved configuration.
+**Service and activity** opens a separate window for starting, stopping, enabling or disabling firewalld. It also shows active zones, interfaces and the default zone. Click **Open firewall settings** to edit rules in DMS. The same shortcut is available directly from the shield and via `dms ipc call firewallGui rules`.
 
-**Rules** edits allowed services and explicit TCP or UDP ports or ranges in the selected zone. Other rules, policies, service definitions and zone targets can also allow traffic. Removing one entry does not guarantee a port is closed.
+**Native mode** uses the shared DMS FirewallService subscription. No separate Python watcher runs in this mode. DMS can hide rules until you unlock the firewall page. Rule alerts pause while those details are hidden. Locking and unlocking alone never count as rule changes. The plugin does not unlock automatically. Service and zone monitoring continue.
 
-- Runtime changes apply immediately and normally expire on reload or restart.
-- Permanent changes edit only the selected saved rule. They apply on reload or restart.
-- Reload replaces runtime configuration across all zones. Review other temporary rules first.
+**Legacy mode** is selected on older DMS 2.2 builds without the native firewall API. It uses the original firewalld reader and editor. Runtime changes take effect immediately. Saved changes apply after a reload or restart. Reloading replaces temporary rules across all zones. Run `dms ipc call firewallGui source` to check which mode is active.
 
 **Activity** shows up to 50 recent events in memory and an on-demand view of the last 30 readable firewalld journal entries from this boot. Closing DMS or unloading the plugin clears the in-memory history.
 
 ## Authorization and alerts
 
-All write controls show a confirmation before dispatch. Service operations use Polkit via a fixed systemctl command. **Stop now** leaves startup policy unchanged. **Disable and stop** also disables startup. Stopping firewalld can expose listening services, and rule changes can interrupt remote access. Polkit determines when to ask for credentials. A cancelled request is reported as a failure. The plugin never requests or stores a password.
+Companion service controls show a confirmation before dispatch. Native rule edits follow DMS authorization and confirmation behavior. Service operations use Polkit via a fixed systemctl command. **Stop now** leaves startup policy unchanged. **Disable and stop** also disables startup. Stopping firewalld can expose listening services, and rule changes can interrupt remote access. Polkit determines when to ask for credentials. A cancelled request is reported as a failure. The plugin never requests or stores a password.
 
-One unprivileged Python process listens for system D-Bus signals. With background monitoring off, the full window still receives live changes while open. The bar otherwise shows the last reading and refreshes when opened. The first check can take several seconds.
+In native mode a short-lived Python helper validates a confirmed service action. Only legacy mode keeps a Python process listening for system D-Bus signals. With background monitoring off, the full window still receives live changes while open. The bar otherwise shows the last reading and refreshes when opened. The first check can take several seconds.
 
 In the plugin settings, use the master alert switch or choose individual event types. Desktop notification sounds depend on DMS sound and Do Not Disturb settings. Extra DMS popups are separately selectable. Blocked traffic alerts are off by default and require access to kernel journal entries with matching DROP or REJECT prefixes. At most one alert appears per minute. The plugin does not enable deny logging or change log permissions.
 
@@ -73,17 +71,18 @@ Enable the plugin in Settings. For development, use `dms ipc call plugin-scan re
 ## Verification
 
 ```sh
+node test_native.cjs
 python3 -m unittest -v
 /usr/bin/python3 -I firewall.py read
 ```
 
-The tests mock command execution. The second command reads the host firewall and prints JSON, which can include local network details. Do not publish the output without reviewing it.
+The Node and Python tests exercise state transitions and command handling without changing rules. The final command reads the host firewall and prints JSON, which can include local network details. Do not publish the output without reviewing it.
 
 For end-to-end write testing, use an isolated VM with a local console and a snapshot.
 
 1. Check active and default zones against `firewall-cmd --get-active-zones` and `firewall-cmd --get-default-zone`.
-2. Cancel a change in the confirmation dialog and verify state is unchanged. Repeat with a dismissed Polkit prompt when offered.
-3. Add and remove a temporary test port in an isolated zone. Verify only runtime state changes. Repeat with a saved rule and check that it applies only after a reload. Restore the original saved configuration.
+2. Verify the shield opens the native firewall page. Cancel a change in the confirmation dialog and verify state is unchanged. Repeat with a dismissed Polkit prompt when offered.
+3. In legacy mode, add and remove a temporary test port in an isolated zone. Verify only runtime state changes. Repeat with a saved rule and check that it applies only after a reload. Restore the original saved configuration.
 4. Check service stop, start, disable and enable separately. Verify boot behavior after reboot and restore the VM snapshot.
 5. Check alerts with the shield hidden, with the master switch off, and with two bars. Verify background monitoring stops when disabled and the manager is closed.
 

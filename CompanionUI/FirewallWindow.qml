@@ -11,6 +11,8 @@ DFloatingWindow {
     required property var backend
     readonly property var state: backend.snapshot
     property int page: 0
+    readonly property bool nativeMode: backend.useNative
+    onNativeModeChanged: page = 0
     property string chosen: ""
     property string scope: "runtime"
     readonly property var zones: Object.keys(state[scope] || {})
@@ -21,7 +23,7 @@ DFloatingWindow {
     readonly property bool atBoot: state.boot === "enabled"
     readonly property string scopeLabel: scope === "runtime" ? t("Runtime") : t("Permanent")
 
-    title: t("Firewall")
+    title: t("Firewall Companion")
     implicitWidth: fittedWidth(56 * Theme.fontSizeMedium)
     implicitHeight: fittedHeight(54 * Theme.fontSizeMedium)
     minimumSize: fittedMinimumSize(38 * Theme.fontSizeMedium, 30 * Theme.fontSizeMedium)
@@ -127,14 +129,15 @@ DFloatingWindow {
                 Layout.fillWidth: true
                 spacing: Theme.spacingS
                 Repeater {
-                    model: [win.t("Overview"), win.t("Rules"), win.t("Activity")]
+                    model: win.nativeMode ? [win.t("Service"), win.t("Activity")] : [win.t("Overview"), win.t("Rules"), win.t("Activity")]
                     DButton {
                         required property int index
                         required property string modelData
                         Layout.fillWidth: true
                         text: modelData
-                        variant: win.page === index ? "filled" : "tonal"
-                        onClicked: { win.page = index; view.contentY = 0; }
+                        variant: win.page === targetPage ? "filled" : "tonal"
+                        readonly property int targetPage: win.nativeMode && index === 1 ? 2 : index
+                        onClicked: { win.page = targetPage; view.contentY = 0; }
                     }
                 }
             }
@@ -183,6 +186,7 @@ DFloatingWindow {
                                                : win.t("Start firewalld now and enable it at boot?"), win.atBoot)
                             }
                             DButton {
+                                visible: !win.nativeMode
                                 text: win.t("Reload rules")
                                 enabled: win.backend.active
                                 variant: "tonal"
@@ -207,8 +211,24 @@ DFloatingWindow {
                                 text: modelData + "   ·   " + (links?.interfaces || []).concat(links?.sources || []).join(", ")
                             }
                         }
-                        Heading { text: win.t("Default zone") }
+                        Hint {
+                            visible: win.nativeMode
+                            text: win.t("Default zone") + "   ·   " + (win.state.default || "—")
+                        }
+                        Hint {
+                            visible: win.nativeMode && !!win.state.locked
+                            text: win.t("Rule alerts are paused while DMS hides locked rules.")
+                        }
+                        DButton {
+                            visible: win.nativeMode
+                            width: parent.width
+                            text: win.t("Open firewall settings")
+                            iconName: "open_in_new"
+                            onClicked: win.backend.openRules()
+                        }
+                        Heading { visible: !win.nativeMode; text: win.t("Default zone") }
                         DDropdown {
+                            visible: !win.nativeMode
                             text: win.t("Unassigned connections")
                             options: Object.keys(win.state.runtime || {})
                             currentValue: win.state.default || ""
@@ -223,11 +243,11 @@ DFloatingWindow {
                     }
 
                     Hint {
-                        visible: win.page === 1 && !win.backend.active
+                        visible: !win.nativeMode && win.page === 1 && !win.backend.active
                         text: win.t("Start firewalld to manage rules.")
                     }
                     Card {
-                        visible: win.page === 1 && win.backend.active
+                        visible: !win.nativeMode && win.page === 1 && win.backend.active
                         DDropdown {
                             text: win.t("Configuration")
                             options: [win.t("Runtime"), win.t("Permanent")]
@@ -249,10 +269,10 @@ DFloatingWindow {
                             }
                         }
                     }
-                    FirewallRules {
-                        visible: win.page === 1 && win.backend.active && !!win.zone
+                    Loader {
                         width: parent.width
-                        editor: win
+                        active: !win.nativeMode && win.page === 1 && win.backend.active && !!win.zone
+                        sourceComponent: Component { FirewallRules { editor: win } }
                     }
                     Card {
                         visible: win.page === 2

@@ -1,4 +1,5 @@
-import "ui" as UI
+import "CompanionUI" as UI
+import "CompanionUI/Native.js" as Native
 import QtQuick
 import Quickshell
 import Quickshell.Io
@@ -12,6 +13,12 @@ PluginComponent {
     readonly property bool monitor: pluginData.monitor ?? true
     readonly property bool alerts: pluginData.alerts ?? true
     readonly property bool watching: monitor || manager.visible
+    readonly property var service: typeof FirewallService === "undefined" ? null : FirewallService
+    readonly property bool useNative: !!service?.available
+    readonly property bool connected: DMSService.isConnected
+    readonly property bool subscribed: initialized && (watching || checking) && useNative
+    property bool held: false
+    property string boot: "unknown"
     property bool initialized: false
     property bool checking: false
     property var snapshot: ({state: "checking"})
@@ -37,6 +44,71 @@ PluginComponent {
 
     function t(s) { return I18n.trFor("firewallGui", s); }
     function openManager() { manager.visible = true; }
+    function openRules() {
+        if (useNative) {
+            manager.visible = false;
+            PopoutService.openSettingsWithTab("network_firewall");
+        } else {
+            manager.page = 1;
+            openManager();
+        }
+    }
+    function syncSubscription() {
+        if (held === subscribed)
+            return;
+        held = subscribed;
+        service.refCount += held ? 1 : -1;
+    }
+    function readNative() {
+        if (!useNative || !initialized || !connected)
+            return;
+        checking = true;
+        syncSubscription();
+        initialTimeout.restart();
+        if (!bootReader.running)
+            bootReader.running = true;
+        readService();
+    }
+    function readService() {
+        if (!subscribed || !service.backend)
+            return;
+        initialTimeout.stop();
+        const next = Native.snapshot({
+            backend: service.backend, installed: service.installed, active: service.active,
+            locked: service.locked, conflict: service.conflict, error: service.stateError,
+            zones: service.zones, defaultZone: service.defaultZone
+        }, boot);
+        next.native = true;
+        accept(next);
+    }
+    Timer {
+        id: initialTimeout
+        interval: 30000
+        onTriggered: {
+            if (root.useNative && root.checking)
+                root.accept({state: "unknown", error: root.t("DMS firewall status timed out")});
+        }
+    }
+    Connections {
+        target: DMSService
+        enabled: root.subscribed
+        ignoreUnknownSignals: true
+        function onFirewallStateUpdate(data) {
+            Qt.callLater(root.readService);
+        }
+    }
+    Process {
+        id: bootReader
+        command: ["/usr/bin/systemctl", "is-enabled", "firewalld.service"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                root.boot = text.trim() || "unknown";
+                if (root.useNative && root.snapshot.boot !== root.boot)
+                    root.snapshot = Object.assign({}, root.snapshot, {boot: root.boot});
+            }
+        }
+    }
+
     function record(category, message, warning = false) {
         events = [new Date().toLocaleTimeString(Qt.locale(), Locale.ShortFormat) + "   " + message].concat(events).slice(0, 50);
         if (!alerts || !(pluginData[category] ?? (category !== "blocked")))
@@ -72,12 +144,17 @@ PluginComponent {
             return;
         if (old.default !== next.default || JSON.stringify(old.active) !== JSON.stringify(next.active))
             record("zoneChanges", t("Zones changed") + " · " + (zones || next.default));
-        if (JSON.stringify(old.runtime) !== JSON.stringify(next.runtime) ||
-                (old.permanent && next.permanent && JSON.stringify(old.permanent) !== JSON.stringify(next.permanent)))
+        if (Native.rulesChanged(old, next))
             record("rules", t("Service or port rules changed"));
     }
     function refresh() {
         if (!initialized || changing)
+            return;
+        if (useNative) {
+            readNative();
+            return;
+        }
+        if (!connected)
             return;
         if (reader.running) {
             if (reader.continuous) {
@@ -96,6 +173,8 @@ PluginComponent {
     function apply(change) {
         if (busy || !change)
             return;
+        if (useNative && !["start", "stop", "enable", "disable"].includes(change.action))
+            return;
         feedback = "";
         changing = true;
         writer.exitedCode = null;
@@ -105,14 +184,31 @@ PluginComponent {
         writer.running = true;
     }
 
-    Component.onCompleted: Qt.callLater(() => { initialized = true; refresh(); })
-    onWatchingChanged: {
+    Component.onCompleted: Qt.callLater(() => { initialized = true; syncSource(); })
+    Component.onDestruction: {
+        if (held && service) {
+            held = false;
+            service.refCount--;
+        }
+    }
+    onSubscribedChanged: Qt.callLater(syncSubscription)
+    onWatchingChanged: Qt.callLater(syncSource)
+    onUseNativeChanged: Qt.callLater(syncSource)
+    onConnectedChanged: Qt.callLater(syncSource)
+    function syncSource() {
         if (!initialized)
             return;
-        if (!watching && reader.continuous && reader.running) {
+        syncSubscription();
+        if (reader.running && (useNative || !connected || !watching)) {
             reader.stopping = true;
             reader.running = false;
-        } else if (watching) {
+        }
+        if (!useNative)
+            initialTimeout.stop();
+        if (!connected) {
+            checking = false;
+            snapshot = {state: "unknown"};
+        } else if (watching || snapshot.state === "checking" || !!snapshot.native !== useNative) {
             refresh();
         }
     }
@@ -126,15 +222,17 @@ PluginComponent {
         stdout: SplitParser {
             onRead: line => {
                 try {
-                    root.accept(JSON.parse(line));
+                    if (!root.useNative && !reader.stopping)
+                        root.accept(JSON.parse(line));
                 } catch (e) {
                     root.accept({state: "unknown", error: String(e)});
                 }
             }
         }
         onExited: code => {
-            root.checking = false;
-            if (!stopping && (code !== 0 || continuous))
+            if (!root.useNative)
+                root.checking = false;
+            if (!root.useNative && !stopping && (code !== 0 || continuous))
                 root.accept({state: "unknown", error: root.t("Reader stopped. Check Python, dbus and PyGObject.")});
             const restart = again || (stopping && root.watching);
             stopping = false;
@@ -198,6 +296,8 @@ PluginComponent {
     IpcHandler {
         target: "firewallGui"
         function open(): void { root.openManager(); }
+        function rules(): void { root.openRules(); }
+        function source(): string { return root.useNative ? "DMS" : "legacy"; }
         function status(): string { return root.snapshot.state + " " + root.zones; }
     }
 }
