@@ -1,8 +1,31 @@
 # DMS Firewall
 
-An optional firewalld plugin for Dux Modular Shell 2.2. It combines a themed bar widget, a shared event monitor and a separate management window. This is a private local-testing build. It has no registry entry and makes no image changes.
+Manage firewalld from Dux Modular Shell 2.2 or later. Check the active zone from the bar, edit runtime or permanent rules, and choose which changes trigger alerts.
 
-![Shield widget, status popup and plugin settings on DMS](docs/panel-and-settings.png)
+<p align="center">
+  <img src="docs/showcase.webp" width="100%" alt="DMS Firewall cycling through the service overview, LocalSend rules, activity and notification settings">
+</p>
+
+<details>
+<summary><strong>View individual screenshots</strong></summary>
+
+The management window shows sample network settings. Select a screenshot to view it at full size.
+
+<table>
+<tr>
+<td align="center" width="50%"><a href="docs/overview.png"><img src="docs/overview.png" width="100%" alt="Service and default zone controls"></a><br><strong>Overview</strong></td>
+<td align="center" width="50%"><a href="docs/rules.png"><img src="docs/rules.png" width="100%" alt="LocalSend TCP and UDP port rules"></a><br><strong>Services and ports</strong></td>
+</tr>
+<tr>
+<td align="center"><a href="docs/activity.png"><img src="docs/activity.png" width="100%" alt="Activity and journal controls"></a><br><strong>Activity</strong></td>
+<td align="center"><a href="docs/panel-and-settings.png"><img src="docs/panel-and-settings.png" width="100%" alt="Bar popup and alert preferences"></a><br><strong>Panel and settings</strong></td>
+</tr>
+</table>
+</details>
+
+## Install
+
+For manual installation, clone this repository and follow the local setup steps below. If you already have a development copy, keep just one installation enabled.
 
 ## Open the plugin
 
