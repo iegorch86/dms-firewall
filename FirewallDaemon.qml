@@ -49,7 +49,7 @@ PluginComponent {
         }
         if (pluginData.desktop ?? true) {
             const hint = pluginData.sound ? "string:sound-name:dialog-information" : "boolean:suppress-sound:true";
-            Quickshell.execDetached(["notify-send", "-a", "DMS Firewall", "-i", "security-high", "-h", hint, "--", t("Firewall"), message]);
+            Quickshell.execDetached([Proc.dmsBin, "notify", "-a", "DMS Firewall", "-i", "security-high", "-h", hint, "--", t("Firewall"), message]);
         }
     }
     function accept(next) {

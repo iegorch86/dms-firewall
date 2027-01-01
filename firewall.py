@@ -77,11 +77,13 @@ def snapshot(bus):
             state = str(props.Get("org.freedesktop.systemd1.Unit", "ActiveState", timeout=5))
         except dbus.DBusException:
             state = "inactive" if boot != "unknown" else "unavailable"
-        return {"state": "stopped" if state == "inactive" else state, "boot": boot}
+        return {"state": "stopped" if state == "inactive" else state, "boot": boot,
+                "serviceAction": "start" if state in ("inactive", "failed") else None}
     owner = bus.get_name_owner(NAME)
     props = interface(owner, PATH, "org.freedesktop.DBus.Properties")
     state = str(props.Get(NAME, "state", timeout=30)).lower()
-    data = {"state": state, "boot": boot}
+    data = {"state": state, "boot": boot,
+            "serviceAction": "stop" if state in ("running", "failed") else None}
     if state != "running":
         return data
     fw = interface(owner, PATH, NAME)

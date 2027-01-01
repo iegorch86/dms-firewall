@@ -17,7 +17,7 @@ DFloatingWindow {
     readonly property string zone: zones.includes(chosen) ? chosen : zones.includes(state.default) ? state.default : zones[0] || ""
     readonly property var rules: state[scope]?.[zone] || {services: [], ports: []}
     readonly property bool writable: backend.active && !backend.busy && !!zone
-    readonly property bool canStop: backend.active || state.state === "failed"
+    readonly property bool canStop: state.serviceAction === "stop"
     readonly property bool atBoot: state.boot === "enabled"
     readonly property string scopeLabel: scope === "runtime" ? t("Runtime") : t("Permanent")
 
@@ -165,11 +165,11 @@ DFloatingWindow {
                         Flow {
                             width: parent.width
                             spacing: Theme.spacingS
-                            enabled: !win.backend.busy && ["running", "stopped", "failed"].includes(win.state.state)
+                            enabled: !win.backend.busy && !!win.state.serviceAction
                             DButton {
                                 text: win.canStop ? win.t("Stop now") : win.t("Start now")
                                 danger: win.canStop
-                                onClicked: win.ask({action: win.canStop ? "stop" : "start"}, text,
+                                onClicked: win.ask({action: win.state.serviceAction}, text,
                                     win.canStop ? win.t("Stop firewalld now? Boot settings will stay unchanged. Active connections may be affected.")
                                                        : win.t("Start firewalld with saved rules? Boot settings will stay unchanged."), win.canStop)
                             }

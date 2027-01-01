@@ -58,7 +58,7 @@ In the plugin settings, use the master alert switch or choose individual event t
 
 ## Local development
 
-Use a host with DMS 2.2, firewalld, systemd, a graphical Polkit agent, pkexec, Python 3 with dbus-python and PyGObject, and notify-send. Journal features use journalctl. The Python helper runs on the host. Qt development tools in a Distrobox are optional.
+Use a host with DMS 2.2, firewalld, systemd, a graphical Polkit agent, pkexec and Python 3 with dbus-python and PyGObject. Alerts use the built-in `dms notify` command. Journal features use journalctl. The Python helper runs on the host. Qt development tools in a Distrobox are optional.
 
 From a fresh checkout with no existing link for this plugin, run the following once. Do not install two copies with the same plugin ID.
 

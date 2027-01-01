@@ -64,6 +64,18 @@ class Reading(unittest.TestCase):
         self.assertEqual(firewall.rules({"services": ["ssh", "mdns"], "ports": [("53", "udp")]}),
                          {"services": ["mdns", "ssh"], "ports": ["53/udp"]})
 
+    def test_failed_unit_and_live_failed_daemon_have_different_controls(self):
+        for owned, action in [(False, "start"), (True, "stop")]:
+            with self.subTest(owned=owned):
+                bus, dbus = Mock(), Mock()
+                bus.name_has_owner.return_value = owned
+                dbus.Interface.return_value.GetUnitFileState.return_value = "enabled"
+                dbus.Interface.return_value.Get.return_value = "failed"
+                with patch.dict("sys.modules", {"dbus": dbus}):
+                    result = firewall.snapshot(bus)
+                self.assertEqual(result["state"], "failed")
+                self.assertEqual(result["serviceAction"], action)
+
     def test_reading_stopped_service_cannot_activate_it(self):
         bus = Mock()
         bus.name_has_owner.return_value = False
@@ -71,7 +83,7 @@ class Reading(unittest.TestCase):
         dbus.Interface.return_value.GetUnitFileState.return_value = "disabled"
         dbus.Interface.return_value.Get.return_value = "inactive"
         with patch.dict("sys.modules", {"dbus": dbus}):
-            self.assertEqual(firewall.snapshot(bus), {"state": "stopped", "boot": "disabled"})
+            self.assertEqual(firewall.snapshot(bus), {"state": "stopped", "boot": "disabled", "serviceAction": "start"})
         bus.get_name_owner.assert_not_called()
         self.assertTrue(all(c.args[0] == "org.freedesktop.systemd1" for c in bus.get_object.call_args_list))
 
