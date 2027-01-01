@@ -25,6 +25,8 @@ The management window shows sample network settings. Select a screenshot to view
 
 ## Install
 
+Tested on Fedora 45 bootc (Zirconium), Niri and DMS 2.2.2. The plugin uses standard DMS components and has no compositor-specific commands. It expects Python 3, pkexec, systemctl and firewall-cmd under `/usr/bin`. The registry entry targets Fedora and Zirconium.
+
 For manual installation, clone this repository and follow the local setup steps below. If you already have a development copy, keep just one installation enabled.
 
 ## Open the plugin

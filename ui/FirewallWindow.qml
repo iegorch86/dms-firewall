@@ -22,9 +22,9 @@ DFloatingWindow {
     readonly property string scopeLabel: scope === "runtime" ? t("Runtime") : t("Permanent")
 
     title: t("Firewall")
-    implicitWidth: fittedWidth(780)
-    implicitHeight: fittedHeight(760)
-    minimumSize: fittedMinimumSize(520, 420)
+    implicitWidth: fittedWidth(56 * Theme.fontSizeMedium)
+    implicitHeight: fittedHeight(54 * Theme.fontSizeMedium)
+    minimumSize: fittedMinimumSize(38 * Theme.fontSizeMedium, 30 * Theme.fontSizeMedium)
     visible: false
     onClosed: visible = false
     onVisibleChanged: {
